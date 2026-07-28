@@ -16,6 +16,18 @@ export default async (req, context) => {
   const imageUrl = `${origin}/img/${data.slug}`;
   const pageUrl = `${origin}/tools-linkmasking/${data.slug}`;
 
+  // Bots (Facebook, WhatsApp, Twitter, dll) hanya baca meta tag, gak jalanin JS.
+  // Kalau ketauan bot, JANGAN kasih redirect apapun (no meta-refresh, no script)
+  // supaya bot cuma nampilin og:image kita, bukan lanjut ke target link.
+  const userAgent = req.headers.get("user-agent") || "";
+  const isCrawler = /facebookexternalhit|facebot|whatsapp|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|pinterest|google.*snippet/i.test(
+    userAgent
+  );
+
+  const redirectPart = isCrawler
+    ? ""
+    : `<script>window.location.replace(${JSON.stringify(data.targetLink)});</script>`;
+
   const html = `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -29,13 +41,12 @@ export default async (req, context) => {
 <meta property="og:type" content="website" />
 <meta property="og:url" content="${escapeAttr(pageUrl)}" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta http-equiv="refresh" content="0;url=${escapeAttr(data.targetLink)}" />
 <title>Mengalihkan...</title>
 </head>
 <body style="font-family:sans-serif;text-align:center;padding-top:40px;">
 <p>Mengalihkan, mohon tunggu...</p>
 <p><a href="${escapeAttr(data.targetLink)}">Klik di sini jika tidak otomatis</a></p>
-<script>window.location.replace(${JSON.stringify(data.targetLink)});</script>
+${redirectPart}
 </body>
 </html>`;
 
