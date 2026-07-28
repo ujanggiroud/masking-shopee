@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import sharp from "sharp";
 
 export default async (req) => {
   if (req.method !== "POST") {
@@ -61,10 +62,21 @@ export default async (req) => {
     return json({ error: `Slug "${slug}" sudah dipakai, coba slug lain` }, 409);
   }
 
-  const contentType = imageFile.type || "image/jpeg";
-  const buffer = await imageFile.arrayBuffer();
+  const originalBuffer = Buffer.from(await imageFile.arrayBuffer());
 
-  await imagesStore.set(slug, buffer, { metadata: { contentType } });
+  let processedBuffer;
+  try {
+    processedBuffer = await sharp(originalBuffer)
+      .resize(1080, 1080, { fit: "cover", position: "attention" })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+  } catch (err) {
+    return json({ error: "Gagal memproses gambar, coba file gambar lain" }, 400);
+  }
+
+  const contentType = "image/jpeg";
+
+  await imagesStore.set(slug, processedBuffer, { metadata: { contentType } });
 
   await linksStore.setJSON(slug, {
     targetLink,
